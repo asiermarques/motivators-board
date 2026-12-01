@@ -87,8 +87,8 @@ Beside the Board, flowing with the page like it, the Summary says what the Order
   face, `aria-hidden`: the lists are `ol` and screen readers already get their order.
 - A Met or Unmet Motivator shows the same mark as its Card after its Title, with the same accessible text.
 - Each heading has a short brushstroke under it. An item fades in when it enters the Summary.
-- While the Board is still as dealt (no Move yet), it only invites the Person to order the Cards: a random Order says
-  nothing about them.
+- While the Board is still as dealt (no Move yet), it only invites the Person to order the Cards, and says that a Card
+  dragged to the right is Met and to the left Unmet: a random Order says nothing about them.
 
 It is an `aside` named by its eyebrow ("Summary"), with real headings and lists, so screen readers can jump to it.
 

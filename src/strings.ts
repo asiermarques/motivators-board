@@ -30,7 +30,8 @@ export const SHIPPED_STRINGS = {
       label: "Summary",
       most: "Most motivating",
       least: "Least motivating",
-      empty: "Move the cards until the order feels right: what motivates you most and least will appear here.",
+      empty:
+        "Move the cards until the order feels right: what motivates you most and least will appear here. Drag a card to the right if it is met, or to the left if it is not; in the centre it is neither.",
     },
     person: {
       name: "Your name",
@@ -75,7 +76,8 @@ export const SHIPPED_STRINGS = {
       label: "Resumen",
       most: "Lo que más te motiva",
       least: "Lo que menos te motiva",
-      empty: "Mueve las cartas hasta que el orden te convenza: aquí aparecerá lo que más y lo que menos te motiva.",
+      empty:
+        "Mueve las cartas hasta que el orden te convenza: aquí aparecerá lo que más y lo que menos te motiva. Arrastra una carta a la derecha si se cumple o a la izquierda si no se cumple; en el centro, ni lo uno ni lo otro.",
     },
     person: {
       name: "Tu nombre",
