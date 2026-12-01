@@ -2,7 +2,6 @@ import {
   closestCenter,
   DndContext,
   MouseSensor,
-  TouchSensor,
   useSensor,
   useSensors,
   type Announcements,
@@ -16,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useMoveAnimation } from "../effects/moveAnimation";
 import { sidewaysDrop, stepFulfilment, type Fulfilment, type Fulfilments, type Motivator, type Order } from "../model";
 import MotivatorCard from "./MotivatorCard";
+import { ToolbarProofTouchSensor } from "./touchSensor";
 
 interface Props {
   motivators: Motivator[];
@@ -135,8 +135,8 @@ export default function Board({ motivators, order, fulfilment, onMove, onFulfilm
   const sensors = useSensors(
     // A short drag, so a click still flips the Card.
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // Press and hold, so a swipe still scrolls.
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    // Press and hold, so a swipe still scrolls; the drag survives iOS Safari's toolbars showing or hiding.
+    useSensor(ToolbarProofTouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
   );
 
   return (

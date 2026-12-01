@@ -38,7 +38,9 @@ without asking.
 
 - dnd-kit is the stable `@dnd-kit/core` 6 and `@dnd-kit/sortable` 10, not the newer `@dnd-kit/react` (still 0.x). It
   handles drags only: a mouse drag starts after 6 px, so a click still flips the Card, and a touch drag after a short
-  press, so a swipe still scrolls. Keyboard Moves are the Board's own: up and down move the focused Card one Position
+  press, so a swipe still scrolls. The touch sensor (`components/touchSensor.ts`) keeps a drag going when iOS Safari
+  resizes the window in height only as its toolbars show or hide, which dnd-kit would otherwise take as a reason to
+  cancel it. Keyboard Moves are the Board's own: up and down move the focused Card one Position
   (up towards the most important), Home and End send it to an end, Enter flips it. Right and left do not move the
   Position: they slide the Card one place towards Met or Unmet (`stepFulfilment` in `model.ts`). Every Move and every
   Fulfilment change, dragged or not, is announced in one live region.
@@ -91,6 +93,7 @@ src/
   effects/                 the only place for animations and, later, motion and Web Audio: card moves, sounds
   components/
     Board.tsx              the sortable column of cards (dnd-kit), keyboard Moves and the live region
+    touchSensor.ts         dnd-kit's TouchSensor, kept from cancelling a drag when iOS toolbars resize the window
     MotivatorCard.tsx      a card: icon, title, flip to the description, its sideways place and Fulfilment mark
     FulfilmentMark.tsx     the Met or Unmet symbol with its accessible text, on the Card and in the Summary
     Summary.tsx            the most and least motivating Motivators, derived from the Order, with their Fulfilment
