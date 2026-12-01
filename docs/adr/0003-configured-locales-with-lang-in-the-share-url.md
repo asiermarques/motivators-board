@@ -71,6 +71,32 @@ The decision above still holds as the direction: one motivator file with all its
 Moving the motivator file to that format changes the public contract, so it ships as a major version (2.0.0). The exact
 multi-locale layout is decided then.
 
+## Amendment (2026-12-01): one file per motivator and Locale, a minor version (1.2.0)
+
+Several Locales ship in 1.2.0, but not as one file with every translation of a motivator. The motivator file stays as
+1.x left it: icon, colour, and the Title and Description in the Default locale. Each other Locale has a Motivator
+translation file, `<key>.<locale>.md` next to it, with only that Locale's Title and Description:
+
+```md
+---
+title: Autonomía
+---
+
+Libertad para tomar decisiones sobre tu trabajo.
+```
+
+`settings.yml` keeps `locale` as the Default locale and declares every Locale with an optional `locales` list. Without
+it, a Configuration declares just `locale`, as in 1.x.
+
+- **Why:** every 1.x Configuration stays valid, so the public contract only grows and this is a minor version, not the
+  2.0.0 the first amendment expected. Adopters translate by adding files, never by rewriting the ones they have.
+- **Drift:** keys can no longer be divergent "by construction". `check` takes that job instead. It fails when a
+  Motivator lacks a translation file for a declared Locale, when one lacks its Title or Description or sets an icon or
+  a colour, and when one is for an undeclared Locale, for the Default locale, or has no motivator file. As before,
+  there is no fallback to another Locale at runtime.
+- The Person chooses the Locale with a selector, shown only when several are declared, or through `lang`. Changing it
+  never changes the Order or the Fulfilment, and on a Board just dealt it does not write `order`.
+
 ## Links
 
 - ADR 0001 (share URL format), ADR 0004 (i18next as a dependency).

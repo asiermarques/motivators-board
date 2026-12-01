@@ -1,16 +1,29 @@
 // Domain types and pure functions of the Board. Never imports a UI or effects library.
 import type { UiStrings } from "./strings";
 
-/** Something that can motivate a Person, as configured in one Motivator file. */
-export interface Motivator {
-  /** The Motivator key, `[a-z0-9-]+`: the name of its Motivator file. */
-  key: string;
+/** The Title and the Description of a Motivator in one Locale. */
+export interface MotivatorText {
   title: string;
   /** Markdown, rendered without raw HTML. */
   description: string;
-  /** URL of the icon image. */
+}
+
+/** Something that can motivate a Person, as configured in its Motivator file and its Motivator translation files. */
+export interface Motivator {
+  /** The Motivator key, `[a-z0-9-]+`: the name of its Motivator file. */
+  key: string;
+  /** Its Title and Description in every declared Locale. */
+  texts: Record<string, MotivatorText>;
+  /** URL of the icon image, shared by every Locale. */
   icon: string;
-  /** A CSS colour, `#rrggbb` or `#rgb`. */
+  /** A CSS colour, `#rrggbb` or `#rgb`, shared by every Locale. */
+  colour: string;
+}
+
+/** A Motivator as shown in one Locale: what its Card, the Summary and the Link notice show. */
+export interface LocalisedMotivator extends MotivatorText {
+  key: string;
+  icon: string;
   colour: string;
 }
 
@@ -20,16 +33,23 @@ export interface Settings {
   logo?: string;
   /** Markdown. */
   footer?: string;
-  /** The single declared Locale, which is the Default locale. */
+  /** The Default locale: the one of the Motivator files, and of a Share link without a declared `lang`. */
   locale: string;
+  /** Every declared Locale, in the order of settings.yml. The Default locale is one of them. */
+  locales: string[];
 }
 
 export interface Config {
   settings: Settings;
   /** In Configuration order. */
   motivators: Motivator[];
-  /** The UI strings in the declared Locale: the shipped ones with the Adopter's overrides. */
-  strings: UiStrings;
+  /** The UI strings of every declared Locale: the shipped ones with the Adopter's overrides. */
+  strings: Record<string, UiStrings>;
+}
+
+/** The Motivators with their Title and Description in `locale`, which must be a declared Locale. */
+export function inLocale(motivators: Motivator[], locale: string): LocalisedMotivator[] {
+  return motivators.map(({ texts, ...motivator }) => ({ ...motivator, ...texts[locale] }));
 }
 
 /** The parameters of the Share link, in the order they are written, which can never be Motivator keys. */

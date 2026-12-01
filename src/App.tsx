@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import Board from "./components/Board";
 import LinkNotice from "./components/LinkNotice";
 import PersonPanel from "./components/PersonPanel";
 import Summary from "./components/Summary";
-import { moveCard, setFulfilment, type Config, type Person, type Settings } from "./model";
+import { inLocale, moveCard, setFulfilment, type Config, type Person, type Settings } from "./model";
 import { readShareLink, saveUrl, toFragment, toUrl, type SharedState } from "./urlState";
 
 interface Props {
@@ -23,11 +24,20 @@ interface State {
 const URL_WRITE_DELAY = 250;
 
 export default function App({ config, initial }: Props) {
-  const { settings, motivators } = config;
+  const { settings } = config;
   const [initialState] = useState<State>(() => ({ person: initial.person, orderShared: !initial.dealt }));
   const [state, setState] = useState(initialState);
   const [notice, setNotice] = useState(initial.notice);
   const { person, orderShared } = state;
+  const motivators = useMemo(() => inLocale(config.motivators, person.locale), [config.motivators, person.locale]);
+  const { i18n } = useTranslation();
+
+  // The UI strings and the page's language follow the Person's Locale, before the browser paints, so a screen reader
+  // never reads the Titles of one Locale with the voice of another.
+  useLayoutEffect(() => {
+    if (i18n.language !== person.locale) void i18n.changeLanguage(person.locale);
+    document.documentElement.lang = person.locale;
+  }, [i18n, person.locale]);
   /** The fragment the app wrote last, so reading it back (some environments fire hashchange for it) changes nothing. */
   const written = useRef<string | null>(null);
 
@@ -55,7 +65,11 @@ export default function App({ config, initial }: Props) {
     function readFragment() {
       if (window.location.hash === written.current) return;
       const shared = readShareLink(window.location.hash, config);
-      setState({ person: shared.person, orderShared: !shared.dealt });
+      // A link without order on a Board still as dealt, e.g. after changing only lang, keeps the Deal on screen.
+      setState((current) => ({
+        person: shared.dealt && !current.orderShared ? { ...shared.person, order: current.person.order } : shared.person,
+        orderShared: !shared.dealt,
+      }));
       setNotice(shared.notice);
     }
     window.addEventListener("hashchange", readFragment);
@@ -68,6 +82,10 @@ export default function App({ config, initial }: Props) {
         <PersonPanel
           name={person.name}
           onNameChange={(name) => setState((current) => ({ ...current, person: { ...current.person, name } }))}
+          locale={person.locale}
+          locales={settings.locales}
+          // Only how the Board is shown changes: a Board just dealt still does not write order.
+          onLocaleChange={(locale) => setState((current) => ({ ...current, person: { ...current.person, locale } }))}
           link={toUrl(person, orderShared, window.location.href)}
         />
       </Header>

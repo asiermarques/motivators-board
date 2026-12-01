@@ -13,11 +13,11 @@ const render = (node: ReactNode) => root.render(<StrictMode>{node}</StrictMode>)
 
 try {
   const config = loadConfig();
+  const initial = readShareLink(window.location.hash, config);
   document.title = config.settings.title;
-  document.documentElement.lang = config.settings.locale;
   render(
-    <I18nextProvider i18n={createI18n(config)}>
-      <App config={config} initial={readShareLink(window.location.hash, config)} />
+    <I18nextProvider i18n={createI18n(config, initial.person.locale)}>
+      <App config={config} initial={initial} />
     </I18nextProvider>,
   );
 } catch (error) {

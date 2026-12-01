@@ -34,6 +34,8 @@ export interface ConfigSources {
     path: string;
     /** One Motivator file per Motivator, in Configuration order: by file name. */
     files: (Source & { key: string })[];
+    /** The Motivator translation files, `<key>.<locale>.md`, by file name. A Motivator key never has a dot. */
+    translations: (Source & { key: string; locale: string })[];
   };
   /** The UI strings file of each Locale, e.g. { es: config/i18n/es.yml }. */
   strings: Record<string, Source>;
@@ -48,6 +50,14 @@ export interface ConfigSources {
 const isImage = (name: string) => IMAGE_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(`.${extension}`));
 const isMotivatorFile = (name: string) => name.endsWith(".md") && name !== "README.md";
 const isStringsFile = (name: string) => /\.ya?ml$/.test(name);
+const isTranslationFile = (name: string) => name.replace(/\.md$/, "").includes(".");
+
+/** "money.pt-BR.md" → ["money", "pt-BR"]: the Motivator key is before the first dot, the Locale after it. */
+function splitTranslationName(name: string): [string, string] {
+  const base = name.replace(/\.md$/, "");
+  const dot = base.indexOf(".");
+  return [base.slice(0, dot), base.slice(dot + 1)];
+}
 
 /** The visible entries of a folder, folders with a trailing slash; none when it does not exist. */
 function listFiles(folder: string): string[] {
@@ -86,10 +96,13 @@ export function resolveConfigSources(workingDir: string, setting: string | undef
   const ownMotivators = present.has(`${MOTIVATORS_FOLDER}/`);
   const motivatorsPath = join(ownMotivators ? config.path : examplePath, MOTIVATORS_FOLDER);
   const motivatorsLabel = `${ownMotivators ? config.label : EXAMPLE_FOLDER}/${MOTIVATORS_FOLDER}/`;
-  const files = listFiles(motivatorsPath)
-    .filter(isMotivatorFile)
-    .sort()
-    .map((name) => ({ key: name.replace(/\.md$/, ""), path: join(motivatorsPath, name), label: `${motivatorsLabel}${name}` }));
+  const markdown = listFiles(motivatorsPath).filter(isMotivatorFile).sort();
+  const source = (name: string) => ({ path: join(motivatorsPath, name), label: `${motivatorsLabel}${name}` });
+  const files = markdown.filter((name) => !isTranslationFile(name)).map((name) => ({ key: name.replace(/\.md$/, ""), ...source(name) }));
+  const translations = markdown.filter(isTranslationFile).map((name) => {
+    const [key, locale] = splitTranslationName(name);
+    return { key, locale, ...source(name) };
+  });
 
   const strings: Record<string, Source> = {};
   const images: Record<string, string> = {};
@@ -113,7 +126,7 @@ export function resolveConfigSources(workingDir: string, setting: string | undef
     examplePath,
     settings: pick(SETTINGS_FILE),
     theme: pick(THEME_FILE),
-    motivators: { label: motivatorsLabel, path: motivatorsPath, files },
+    motivators: { label: motivatorsLabel, path: motivatorsPath, files, translations },
     strings,
     images,
     unrecognised: [
@@ -138,9 +151,11 @@ export function describeSources(sources: ConfigSources): { info: string[]; warni
   const own = sources.configLabel === CONFIG_DIR_VARIABLE ? sources.configPath : sources.configLabel;
   const folderOf = (label: string) => (label.startsWith(`${EXAMPLE_FOLDER}/`) ? `${EXAMPLE_FOLDER}/` : `${own}/`);
   const count = sources.motivators.files.length;
+  const translated = sources.motivators.translations.length;
+  const translations = translated > 0 ? `, ${translated} ${translated === 1 ? "translation" : "translations"}` : "";
   return {
     info: [
-      `${MOTIVATORS_FOLDER}/ ← ${folderOf(sources.motivators.label)} (${count} ${count === 1 ? "file" : "files"})`,
+      `${MOTIVATORS_FOLDER}/ ← ${folderOf(sources.motivators.label)} (${count} ${count === 1 ? "file" : "files"}${translations})`,
       `${SETTINGS_FILE} ← ${folderOf(sources.settings.label)}`,
       `${THEME_FILE} ← ${folderOf(sources.theme.label)}`,
       ...Object.entries(sources.strings).map(([, source]) => `${source.label.slice(source.label.indexOf(STRINGS_FOLDER))} ← ${folderOf(source.label)}`),
@@ -155,10 +170,11 @@ export function describeSources(sources: ConfigSources): { info: string[]; warni
 
 /**
  * Source of the virtual module `virtual:motivators-board-config`: the raw Configuration and where it came from.
- * Each Motivator file is imported with `?motivator`, which the Vite plugin reads with scripts/motivator-markdown.ts.
+ * Each Motivator file is imported with `?motivator`, and each Motivator translation file with `?translation`, which the
+ * Vite plugin reads with scripts/motivator-markdown.ts.
  */
 export function configModuleSource(sources: ConfigSources): string {
-  const { files } = sources.motivators;
+  const { files, translations } = sources.motivators;
   const imageNames = Object.keys(sources.images);
   const locales = Object.keys(sources.strings);
   const origins = {
@@ -167,20 +183,26 @@ export function configModuleSource(sources: ConfigSources): string {
     folders: sources.folders,
     strings: Object.fromEntries(locales.map((locale) => [locale, sources.strings[locale].label])),
     stringsFolder: `${sources.configLabel}/${STRINGS_FOLDER}/`,
+    translations: Object.fromEntries(translations.map((file) => [`${file.key}.${file.locale}`, file.label])),
   };
 
   return [
     ...files.map((file, index) => `import motivator${index} from ${JSON.stringify(`${file.path}?motivator`)};`),
+    ...translations.map((file, index) => `import translation${index} from ${JSON.stringify(`${file.path}?translation`)};`),
     `import settings from ${JSON.stringify(sources.settings.path)};`,
     ...locales.map((locale, index) => `import strings${index} from ${JSON.stringify(sources.strings[locale].path)};`),
     ...imageNames.map((name, index) => `import image${index} from ${JSON.stringify(`${sources.images[name]}?url`)};`),
     `const readings = [${files.map((file, index) => `{ key: ${JSON.stringify(file.key)}, ...motivator${index} }`).join(", ")}];`,
     `const read = readings.filter((reading) => reading.motivator);`,
+    `const translationReadings = [${translations
+      .map((file, index) => `{ key: ${JSON.stringify(file.key)}, locale: ${JSON.stringify(file.locale)}, ...translation${index} }`)
+      .join(", ")}];`,
     `export const raw = {`,
     `  motivators: read.map((reading) => ({ key: reading.key, ...reading.motivator })),`,
     `  settings,`,
     `  strings: { ${locales.map((locale, index) => `${JSON.stringify(locale)}: strings${index}`).join(", ")} },`,
-    `  problems: readings.flatMap((reading) => reading.problems),`,
+    `  translations: translationReadings.filter((reading) => reading.translation).map((reading) => ({ key: reading.key, locale: reading.locale, ...reading.translation })),`,
+    `  problems: [...readings, ...translationReadings].flatMap((reading) => reading.problems),`,
     `};`,
     `export const images = { ${imageNames.map((name, index) => `${JSON.stringify(name)}: image${index}`).join(", ")} };`,
     // Only the Motivators that could be read are in `raw`: their labels stay aligned with them.

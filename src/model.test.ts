@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deal, fulfilled, moveCard, normaliseFulfilment, normaliseOrder, setFulfilment, sidewaysDrop, stepFulfilment } from "./model";
+import { deal, fulfilled, inLocale, moveCard, normaliseFulfilment, normaliseOrder, setFulfilment, sidewaysDrop, stepFulfilment } from "./model";
 
 const keys = ["craft", "discovery", "belonging", "impact", "security"];
 
@@ -193,5 +193,15 @@ describe("sidewaysDrop", () => {
 
   it("changes nothing when there is no distance between the places", () => {
     expect(sidewaysDrop(undefined, 40, 0)).toBeUndefined();
+  });
+});
+
+describe("inLocale", () => {
+  it("gives each Motivator the Title and Description of the Locale, and keeps its icon and colour", () => {
+    const motivators = [
+      { key: "craft", icon: "/craft.svg", colour: "#2f7d6d", texts: { en: { title: "Craft", description: "Well." }, es: { title: "Oficio", description: "Bien." } } },
+    ];
+    expect(inLocale(motivators, "es")).toEqual([{ key: "craft", icon: "/craft.svg", colour: "#2f7d6d", title: "Oficio", description: "Bien." }]);
+    expect(inLocale(motivators, "en")[0].title).toBe("Craft");
   });
 });

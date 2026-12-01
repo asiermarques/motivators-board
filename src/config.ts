@@ -2,7 +2,7 @@
 // Adapted from progression-radar 1.3.0 (src/config.ts).
 import { images as configImages, origins as configOrigins, raw as rawConfig } from "virtual:motivators-board-config";
 import { SHIPPED_STRINGS, type UiStrings } from "./strings";
-import { MOTIVATOR_KEY, RESERVED_PARAMETERS, type Config, type Motivator, type Settings } from "./model";
+import { MOTIVATOR_KEY, RESERVED_PARAMETERS, type Config, type Motivator, type MotivatorText, type Settings } from "./model";
 
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
@@ -30,11 +30,15 @@ export interface Origins {
   stringsFolder: string;
   /** Every Motivator file by its Motivator key, the ones that could not be read too. */
   keys: Record<string, string>;
+  /** Every Motivator translation file by "<key>.<locale>", the ones that could not be read too. */
+  translations: Record<string, string>;
 }
 
 interface RawConfig {
   /** The Motivator files that could be read, in Configuration order, each with its key. */
   motivators: unknown[];
+  /** The Motivator translation files that could be read, each with its key and Locale. */
+  translations: (MotivatorText & { key: string; locale: string })[];
   settings: unknown;
   /** The parsed UI strings file of each Locale that has one. */
   strings: Record<string, unknown>;
@@ -49,7 +53,14 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === "
 
 const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const DEFAULT_TITLE = "Motivators Board";
-const SETTINGS = ["title", "logo", "footer", "locale"];
+const SETTINGS = ["title", "logo", "footer", "locale", "locales"];
+
+/** A Motivator file as read by scripts/motivator-markdown.ts, with its key. */
+interface RawMotivator extends MotivatorText {
+  key: string;
+  icon: string;
+  colour: string;
+}
 
 /** Validates the raw Configuration. Throws a ConfigError listing every problem found. */
 export function parseConfig(raw: RawConfig, images: Record<string, string>, origins: Origins): Config {
@@ -60,10 +71,10 @@ export function parseConfig(raw: RawConfig, images: Record<string, string>, orig
     return images[name];
   };
 
-  const motivators = raw.motivators.map((item, index): Motivator => {
-    const motivator = item as Motivator;
-    return { ...motivator, icon: image(motivator.icon, origins.motivatorFiles[index], "icon") };
-  });
+  const read = (raw.motivators as RawMotivator[]).map((motivator, index) => ({
+    ...motivator,
+    icon: image(motivator.icon, origins.motivatorFiles[index], "icon"),
+  }));
   for (const [key, file] of Object.entries(origins.keys)) keyProblem(key, file, problems);
   // When a Motivator file was reported as wrong there is nothing more to say about the missing list.
   if (raw.motivators.length === 0 && raw.problems.length === 0) {
@@ -71,11 +82,54 @@ export function parseConfig(raw: RawConfig, images: Record<string, string>, orig
   }
 
   const settings = parseSettings(raw.settings, origins.settings, image, problems);
-  // Without a valid Locale there is no way to tell which UI strings are missing.
-  const strings = LOCALE.test(settings.locale) ? parseStrings(raw.strings, settings.locale, origins, problems) : {};
+  // Without valid Locales there is no way to tell which translations and UI strings are missing.
+  const locales = [...new Set(settings.locales.filter((locale) => LOCALE.test(locale)))];
+  const declared = `${origins.settings} (${locales.join(", ")})`;
+  translationProblems(locales, settings.locale, declared, origins, problems);
+
+  const translations = new Map(raw.translations.map((translation) => [`${translation.key}.${translation.locale}`, translation]));
+  const motivators = read.map(({ key, icon, colour, title, description }): Motivator => {
+    const texts: Record<string, MotivatorText> = { [settings.locale]: { title, description } };
+    for (const locale of locales) {
+      const translation = translations.get(`${key}.${locale}`);
+      if (locale !== settings.locale && translation) texts[locale] = { title: translation.title, description: translation.description };
+    }
+    return { key, texts, icon, colour };
+  });
+
+  for (const other of Object.keys(raw.strings).filter((name) => !locales.includes(name))) {
+    problems.push(`${origins.strings[other]}: the Locale "${other}" is not declared in ${declared}; remove the file or add "${other}" to locales`);
+  }
+  const strings = Object.fromEntries(locales.map((locale) => [locale, parseStrings(raw.strings, locale, origins, problems)]));
 
   if (problems.length > 0) throw new ConfigError(problems);
   return { settings, motivators, strings };
+}
+
+/**
+ * Every declared Locale other than the Default one needs a Motivator translation file for each Motivator, and every
+ * Motivator translation file needs a declared Locale other than the Default one and a Motivator file.
+ */
+function translationProblems(locales: string[], defaultLocale: string, declared: string, origins: Origins, problems: string[]) {
+  for (const [id, file] of Object.entries(origins.translations)) {
+    const key = id.slice(0, id.indexOf("."));
+    const locale = id.slice(id.indexOf(".") + 1);
+    if (locale === defaultLocale) {
+      problems.push(`${file}: "${locale}" is the Default locale, so this Title and Description belong in ${key}.md; remove the file`);
+    } else if (!locales.includes(locale)) {
+      problems.push(`${file}: the Locale "${locale}" is not declared in ${declared}; remove the file or add "${locale}" to locales`);
+    } else if (!origins.keys[key]) {
+      problems.push(`${file}: there is no ${key}.md for this translation; add it or rename the file`);
+    }
+  }
+  const keys = Object.keys(origins.keys).filter((key) => MOTIVATOR_KEY.test(key) && !(RESERVED_PARAMETERS as readonly string[]).includes(key));
+  for (const key of keys) {
+    for (const locale of locales.filter((locale) => locale !== defaultLocale)) {
+      if (origins.translations[`${key}.${locale}`] === undefined) {
+        problems.push(`${origins.motivators}${key}.${locale}.md is missing: write the Title and the Description of "${key}" in the Locale "${locale}"`);
+      }
+    }
+  }
 }
 
 const SHIPPED: Record<string, UiStrings> = SHIPPED_STRINGS;
@@ -102,17 +156,13 @@ function unflatten(flat: Map<string, string>): UiStrings {
 }
 
 /**
- * The UI strings of the declared Locale: the shipped ones, each replaced by the Adopter's override when there is one.
+ * The UI strings of a declared Locale: the shipped ones, each replaced by the Adopter's override when there is one.
  * A Locale that is not shipped must translate every UI string.
  */
 function parseStrings(raw: Record<string, unknown>, locale: string, origins: Origins, problems: string[]): UiStrings {
   const reference = flatten(SHIPPED_STRINGS.en);
   const shipped = SHIPPED[locale] ? flatten(SHIPPED[locale]) : new Map<string, string>();
   const file = origins.strings[locale] ?? `${origins.stringsFolder}${locale}.yml`;
-
-  for (const other of Object.keys(raw).filter((name) => name !== locale)) {
-    problems.push(`${origins.strings[other]}: the Locale "${other}" is not declared in ${origins.settings} ("${locale}"); remove the file or change the locale`);
-  }
 
   const overrides = new Map<string, string>();
   const own = raw[locale];
@@ -165,25 +215,45 @@ function parseSettings(
 
   for (const name of Object.keys(values).filter((name) => !SETTINGS.includes(name))) {
     problems.push(
-      /^(locales|languages?|default_?locale)$/i.test(name)
-        ? `${file}: "${name}" is not a setting; only one Locale can be declared, with "locale"`
-        : `${file}: "${name}" is not a setting; use title, logo, footer and locale`,
+      /^(languages?|default_?locale)$/i.test(name)
+        ? `${file}: "${name}" is not a setting; declare the Locales with "locales" and the Default locale with "locale"`
+        : `${file}: "${name}" is not a setting; use title, logo, footer, locale and locales`,
     );
   }
 
   if (Array.isArray(values.locale)) {
-    problems.push(`${file}: "locale" must be one language code such as "en"; only one Locale can be declared`);
+    problems.push(`${file}: "locale" must be one language code such as "en", the Default locale; list every Locale in "locales"`);
   } else if (!isNonEmptyString(values.locale)) {
     problems.push(`${file} needs a "locale", the Locale of the Titles, Descriptions and UI strings, e.g. "en"`);
   } else if (!LOCALE.test(values.locale)) {
     problems.push(`${file}: locale "${values.locale}" must be a language code such as "en" or "pt-BR"`);
   }
+  const locale = typeof values.locale === "string" ? values.locale : "";
 
   const settings: Settings = {
     title: isNonEmptyString(values.title) ? values.title : DEFAULT_TITLE,
-    locale: typeof values.locale === "string" ? values.locale : "",
+    locale,
+    locales: "locales" in values ? parseLocales(values.locales, locale, file, problems) : [locale],
   };
   if (isNonEmptyString(values.logo)) settings.logo = image(values.logo, file, "logo");
   if (isNonEmptyString(values.footer)) settings.footer = values.footer;
   return settings;
+}
+
+/** The declared Locales: `locales` lists them all, the Default locale among them. */
+function parseLocales(raw: unknown, defaultLocale: string, file: string, problems: string[]): string[] {
+  if (!Array.isArray(raw) || !raw.every((item) => typeof item === "string")) {
+    problems.push(`${file}: "locales" must be a list of language codes such as [en, es]`);
+    return [defaultLocale];
+  }
+  for (const locale of raw.filter((locale) => !LOCALE.test(locale))) {
+    problems.push(`${file}: locales: "${locale}" must be a language code such as "en" or "pt-BR"`);
+  }
+  for (const locale of new Set(raw.filter((locale, index) => raw.indexOf(locale) !== index))) {
+    problems.push(`${file}: locales: "${locale}" is declared twice`);
+  }
+  if (LOCALE.test(defaultLocale) && !raw.includes(defaultLocale)) {
+    problems.push(`${file}: the Default locale "${defaultLocale}" must be one of the declared Locales (${raw.join(", ")}); add it to locales`);
+  }
+  return raw;
 }

@@ -12,5 +12,11 @@ footer: |
   Made with ☕ by [Asier Marqués](https://asiermarques.com) · [Source on GitHub](https://github.com/asiermarques/motivators-board) ·
   Inspired by [Moving Motivators](https://management30.com/practice/moving-motivators/) from Management 3.0 
 
-# The Locale of the Titles, Descriptions and UI strings, e.g. "en". It is the Default locale of every Share link.
+# The Default locale, e.g. "en": the Locale of the Titles and Descriptions in the Motivator files (motivators/<key>.md),
+# and the one a Share link opens in when it has no lang, or one that is not declared.
 locale: en
+
+# Optional: every Locale the Person can choose, the Default locale among them. Each other Locale needs a Motivator
+# translation file per Motivator, motivators/<key>.<locale>.md, with its title and Description. UI strings are shipped
+# for en and es; any other Locale translates them in i18n/<locale>.yml. Without it, only the Default locale is declared.
+locales: [en, es]

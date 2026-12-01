@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
-import type { Fulfilments, Motivator, Order } from "../model";
+import type { Fulfilments, LocalisedMotivator, Order } from "../model";
 import FulfilmentMark from "./FulfilmentMark";
 
 interface Props {
-  motivators: Motivator[];
+  motivators: LocalisedMotivator[];
   order: Order;
   fulfilment: Fulfilments;
   /** False while the Board is still as dealt: its Order says nothing about the Person yet. */
@@ -26,7 +26,7 @@ export default function Summary({ motivators, order, fulfilment, ordered }: Prop
   const most = order.slice(order.length - Math.min(SHOWN, order.length - 1)).reverse();
   const least = order.slice(0, Math.min(SHOWN, order.length - most.length));
   /** The Title of a listed Motivator, with its Fulfilment when it has one. */
-  const name = (motivator: Motivator) => {
+  const name = (motivator: LocalisedMotivator) => {
     const marked = fulfilment[motivator.key];
     return (
       <div className="summary-name">

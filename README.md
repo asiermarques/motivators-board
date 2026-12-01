@@ -92,9 +92,10 @@ configuration.
 
 ```
 config/
-├── settings.yml          # the title, the logo, the footer (Markdown) and the locale
+├── settings.yml          # the title, the logo, the footer (Markdown) and the locales
 ├── motivators/
 │   ├── autonomy.md       # one file per motivator: its icon, colour, title and description
+│   ├── autonomy.es.md    # its title and description in another locale
 │   └── …
 ├── i18n/
 │   └── en.yml            # overrides of the UI strings
@@ -111,8 +112,12 @@ title: Motivators Board          # the header and the browser tab title
 logo: logo.svg                   # optional, an image of the config folder
 footer: |                        # optional, Markdown
   Made by [us](https://example.com)
-locale: en                       # the Locale of the titles, descriptions and UI strings
+locale: en                       # the default Locale: the one of the motivator files, and of links without lang
+locales: [en, es]                # optional, every Locale the person can choose, the default one among them
 ```
+
+With several locales, a selector beside the person's name switches the whole page, and the share link carries the
+chosen one in `lang`.
 
 ### Motivators
 
@@ -130,10 +135,23 @@ Freedom to make decisions about your work.
 
 Once `config/motivators/` exists it is the whole set: the sample motivators are not added to it.
 
+For every declared locale other than the default one, each motivator needs a translation file, `<key>.<locale>.md`,
+with only its title and description; the icon and the colour stay in `<key>.md`:
+
+```md
+---
+title: Autonomía
+---
+
+Libertad para tomar decisiones sobre tu trabajo.
+```
+
+`check` names every missing translation, and every translation file for an undeclared locale.
+
 ### UI strings
 
-`i18n/<locale>.yml` overrides UI strings by their nested key, as named in [`src/strings.ts`](src/strings.ts). Only
-`en` is shipped, so any other Locale must translate every string:
+`i18n/<locale>.yml` overrides UI strings by their nested key, as named in [`src/strings.ts`](src/strings.ts). `en`
+and `es` are shipped, so any other Locale must translate every string:
 
 ```yaml
 share:
@@ -149,6 +167,8 @@ To read the configuration from another folder, set `MOTIVATORS_BOARD_CONFIG_DIR`
 #name=Ana&lang=en&met=craft&unmet=money&order=money,impact,craft,…
 ```
 
+- `lang` is the locale the board is shown in. Without it, or with one the configuration does not declare, the
+  default locale is used.
 - `order` lists the motivator keys from least to most important.
 - `met` and `unmet` list the motivators whose card sits to the right or to the left. Each one is left out when it is
   empty.
@@ -160,8 +180,8 @@ end, and a notice says what changed.
 
 motivators-board follows [semver](https://semver.org) on its public contract. That contract is the commands and npm
 script names, the configuration files described above, and the share link format. `src/` is not part of it. A change
-to any of them that can break an Adopter repository is a major version. That includes several Locales per motivator
-file.
+to any of them that can break an Adopter repository is a major version. Several locales (1.2.0) only added to it: a
+1.x configuration with a single `locale` and no translation files is still valid.
 
 ## Developing motivators-board
 

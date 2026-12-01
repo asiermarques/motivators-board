@@ -20,7 +20,7 @@ It uses the well-known mechanic of ranking motivator cards, with its own name, c
 
 | concept       | meaning                                                                                                                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Motivator     | something that can motivate a person, shown as a card, e.g. Curiosity or Freedom. One Markdown motivator file per motivator, with its icon, colour and its title and description in every locale |
+| Motivator     | something that can motivate a person, shown as a card, e.g. Curiosity or Freedom. One Markdown motivator file per motivator, with its icon, colour, title and description in the default locale, and one translation file per other locale |
 | Motivator key | the short, stable identifier of a motivator (`[a-z0-9-]+`), used in links and snapshots                                                                                                          |
 | Board         | where the person places every configured motivator in one column, from least important (bottom) to most important (top)                                                                               |
 | Order         | the strict ranking of the board: every motivator has exactly one position and there are no ties                                                                                                  |
@@ -34,9 +34,10 @@ It uses the well-known mechanic of ranking motivator cards, with its own name, c
 
 ## What it does
 
-The first release, 1.0.0, does the Board, the Share link and the Configuration in a single Locale. The Locale
-selector, sounds, the celebration, Snapshots and Reports, marked _(later)_ below, are not in it yet. 1.1.0 adds the
-Fulfilment of each motivator, and it is the first version published on npm (1.0.0 never was).
+The first release, 1.0.0, does the Board, the Share link and the Configuration in a single Locale. 1.1.0 adds the
+Fulfilment of each motivator, and it is the first version published on npm (1.0.0 never was). 1.2.0 adds several
+Locales and the Locale selector. Sounds, the celebration, Snapshots and Reports, marked _(later)_ below, are not in it
+yet.
 
 - Deals every configured motivator on the board as a card. A new board, with no order in its link, deals the cards in
   a random order so the configuration order does not anchor the person.
@@ -60,22 +61,27 @@ Fulfilment of each motivator, and it is the first version published on npm (1.0.
   are stamped with a seal numbered 1, 2 and 3, and the least motivating show their own rank, quieter. See [DESIGN.md](DESIGN.md).
 - Animations that are not essential are disabled under `prefers-reduced-motion`.
 - _(later)_ Plays optional sounds (off by default) and a small celebration when the person is done.
-- Lets the person edit their name. _(later)_ Lets them choose a locale; the interface and the motivators' texts follow
-  it. In 1.0 the configuration declares one locale.
+- Lets the person edit their name and, when the configuration declares several locales, choose one with a selector
+  beside it that names each locale in its own language ("English", "Español"). The cards, their descriptions, the
+  summary, the interface, the screen-reader announcements and the page language change in place: nothing on the board
+  moves, a board just dealt is not dealt again, and a flipped card stays flipped. With a single locale there is no
+  selector.
 - Keeps the share link up to date with every move, fulfilment change and name change, without adding browser history,
   and copies it with a button. On a new board, `order` is only written after the first move or fulfilment change. The link can be edited by hand in
-  the address bar and the page follows.
+  the address bar and the page follows, `lang` included. A link opens in its `lang`, or in the default locale without
+  one.
 - Opens broken or partly outdated links anyway: unknown motivators and duplicates are dropped (from `order`, `met` and
   `unmet`), a motivator listed both as Met and as Unmet gets neither, motivators missing from the link are added at the end, an unknown locale falls back to the default one, and a dismissible notice says what
   was ignored or added.
-- Lets adopters change the motivators, the locale, the UI strings, the title, the logo, the footer and the styles from
+- Lets adopters change the motivators, the locales and their translations, the UI strings, the title, the logo, the footer and the styles from
   their own config folder; each file in it replaces the sample file of the same name in `config.example/`, so a fresh
   clone runs with no setup. Its `motivators/` folder, when there is one, is the whole set of motivators.
 - Installs from npm into an Adopter repository: `motivators-board init` copies the sample configuration to `config/`
   and adds the `dev`, `build`, `preview` and `check` scripts.
 - Checks the configuration (`npm run check`) and fails the build when it is invalid, listing every problem, including
   a motivator file missing its icon, colour, title or description, a motivator key outside `[a-z0-9-]+` or equal to
-  `name`, `lang`, `met`, `unmet` or `order`, or a UI string missing for a locale that is not shipped. In dev, the app shows the same
+  `name`, `lang`, `met`, `unmet` or `order`, a motivator with no translation file for a declared locale, a translation
+  file for an undeclared locale, or a UI string missing for a locale that is not shipped. In dev, the app shows the same
   list instead of the board.
 - _(later)_ Records people in dated CSV snapshots on the user's machine (`snapshot:record`), turns a recorded row back into a
   share link (`snapshot:link`) and checks snapshots against the current configuration (`snapshot:check`).
@@ -105,7 +111,9 @@ Fulfilment of each motivator, and it is the first version published on npm (1.0.
   in time and looking at a team are done with snapshots and Reports from the command line.
   See [ADR 0002](adr/0002-evolution-and-team-views-from-local-snapshots.md).
 - **The language travels with the link.** The person chooses the locale and it is part of the share link, so whoever
-  opens it sees the same board. A motivator's translations live together in one file.
+  opens it sees the same board, whatever their browser's language. Each translation of a motivator has its own file,
+  next to the motivator file, and `check` keeps them complete. A missing translation never reaches a person: there is
+  no fallback to another locale at runtime.
   See [ADR 0003](adr/0003-configured-locales-with-lang-in-the-share-url.md).
 - **Customisation by depending on the tool.** Upstream owns `config.example/`; adopters own their config folder. An
   Adopter repository uses motivators-board as a dependency and upgrades by changing a version; its public contract (the

@@ -13,12 +13,12 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMoveAnimation } from "../effects/moveAnimation";
-import { sidewaysDrop, stepFulfilment, type Fulfilment, type Fulfilments, type Motivator, type Order } from "../model";
+import { sidewaysDrop, stepFulfilment, type Fulfilment, type Fulfilments, type LocalisedMotivator, type Order } from "../model";
 import MotivatorCard from "./MotivatorCard";
 import { ToolbarProofTouchSensor } from "./touchSensor";
 
 interface Props {
-  motivators: Motivator[];
+  motivators: LocalisedMotivator[];
   order: Order;
   fulfilment: Fulfilments;
   /** A Move: the Card of `key` to Position `to` (0-based). */

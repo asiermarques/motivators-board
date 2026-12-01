@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMotivatorFile } from "./motivator-markdown";
+import { readMotivatorFile, readMotivatorTranslation } from "./motivator-markdown";
 
 const label = "config.example/motivators/craft.md";
 
@@ -60,5 +60,41 @@ describe("readMotivatorFile", () => {
     expect(() => readMotivatorFile(file('icon: craft.svg\ncolour: "#2f7d6d\ntitle: Craft'), label)).toThrow(
       new RegExp(`^${label}:\\d+: Missing closing "quote$`),
     );
+  });
+});
+
+describe("readMotivatorTranslation", () => {
+  const translation = "config.example/motivators/craft.es.md";
+
+  it("reads the Title from the frontmatter and the Description from the body", () => {
+    expect(readMotivatorTranslation(file("title: Oficio", "\nHacer el trabajo **bien**.\n"), translation)).toEqual({
+      translation: { title: "Oficio", description: "Hacer el trabajo **bien**." },
+      problems: [],
+    });
+  });
+
+  it("reports a missing Title and an empty Description", () => {
+    expect(readMotivatorTranslation(file("title: ''", "\n"), translation)).toEqual({
+      problems: [
+        `${translation}:2: "title" must be a non-empty text`,
+        `${translation}:4: the Description is empty; write it below the frontmatter`,
+      ],
+    });
+    expect(readMotivatorTranslation("---\n---\nAlgo.\n", translation).problems).toEqual([`${translation}:1: the frontmatter needs a "title"`]);
+  });
+
+  it("reports an icon, a colour or any other field: a translation only holds a Title and a Description", () => {
+    const reading = readMotivatorTranslation(file('title: Oficio\nicon: craft.svg\ncolour: "#2f7d6d"'), translation);
+    expect(reading.translation).toBeUndefined();
+    expect(reading.problems).toEqual([
+      `${translation}:3: "icon" is not allowed in a Motivator translation file, which only holds a "title" and the Description; the icon and the colour are in craft.md`,
+      `${translation}:4: "colour" is not allowed in a Motivator translation file, which only holds a "title" and the Description; the icon and the colour are in craft.md`,
+    ]);
+  });
+
+  it("reports a file without a frontmatter", () => {
+    expect(readMotivatorTranslation("Oficio\n", translation).problems).toEqual([
+      `${translation}:1: the file must start with a frontmatter ("---" on the first line) holding "title"`,
+    ]);
   });
 });

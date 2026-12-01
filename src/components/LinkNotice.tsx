@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import type { Motivator } from "../model";
+import type { LocalisedMotivator } from "../model";
 import type { LinkNotice as Notice } from "../urlState";
 
 interface Props {
   notice: Notice;
-  motivators: Motivator[];
+  motivators: LocalisedMotivator[];
   onDismiss: () => void;
 }
 

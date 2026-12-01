@@ -4,9 +4,9 @@ motivators-board is a static, single-page app. There is no backend, no database 
 compiled into the bundle at build time and the person's board lives in the URL. It follows the architecture ([ADR 0004](adr/0004-stack-and-copy-adapt-from-progression-radar.md)).
 
 > Status: the first release (1.0.0) is implemented: the Board, the Share link, the Configuration with `check`, and the
-> `dev`, `build`, `preview`, `check` and `init` commands, in a single Locale. 1.1.0 adds Fulfilment (Met, Unmet) and is the first version on npm. Snapshots, Reports, several Locales with
-> a selector, sounds and the celebration are not implemented yet; the parts of this document about them describe the
-> target design.
+> `dev`, `build`, `preview`, `check` and `init` commands, in a single Locale. 1.1.0 adds Fulfilment (Met, Unmet) and is the first version on npm. 1.2.0 adds several
+> Locales, with Motivator translation files and a Locale selector. Snapshots, Reports, sounds and the celebration are
+> not implemented yet; the parts of this document about them describe the target design.
 
 ## Goals
 
@@ -60,8 +60,9 @@ without asking.
 
 ```
 config.example/          upstream's sample configuration and the defaults (adopters do not edit it)
-  settings.yml             title, logo, footer and the Locale (the Default locale)
+  settings.yml             title, logo, footer, the Default locale (`locale`) and every declared Locale (`locales`)
   motivators/<key>.md      one Markdown motivator file per motivator: icon, colour, title and description
+  motivators/<key>.<locale>.md  a Motivator translation file: the title and description in one other Locale
   i18n/<locale>.yml        optional overrides of UI strings for a locale (none in the sample)
   theme.css                comment-only CSS overrides, loaded after the base styles
 config/                  the adopter's configuration; git-ignored except README.md; each file replaces the sample one,
@@ -72,7 +73,7 @@ docs/                    PRODUCT, ARCHITECTURE, DESIGN, the glossary, the ADRs a
 scripts/                 copied and adapted from progression-radar
   cli.mjs                  the `motivators-board` binary: dev, build, preview, check, init (snapshot … later)
   config-sources.ts        decides which folder each configuration file is read from; writes the virtual modules
-  motivator-markdown.ts    reads one motivator file into the raw shape of a motivator
+  motivator-markdown.ts    reads one motivator file, or one Motivator translation file, into its raw shape
   check-command.ts         `check` (the configuration; the snapshots later), also run before `build`
   init.ts                  `init`: copies the sample to config/, adds the npm scripts and the dependency
   snapshots.ts             records a Person in a CSV snapshot, turns a row into a share link, checks snapshots
@@ -85,11 +86,11 @@ src/
   main.tsx                 entry point: loads config, i18n and theme, reads the URL, renders App or an error screen
   App.tsx                  owns the state, syncs it to the URL, composes the page
   model.ts                 domain types and pure functions: normalising an order and a Fulfilment, moving a card,
-                           stepping and dropping a Fulfilment, rank distances
+                           stepping and dropping a Fulfilment, the Motivators in one Locale (`inLocale`), rank distances
   config.ts                validates the resolved configuration into a typed Config
   urlState.ts              reads and writes the share link (URL fragment) and its notices
   strings.ts               the UI strings shipped with the app (no i18n library: `check` uses it too)
-  i18n.ts                  builds the i18next instance from the Config's UI strings
+  i18n.ts                  builds the i18next instance from the Config's UI strings, every declared Locale in it
   effects/                 the only place for animations and, later, motion and Web Audio: card moves, sounds
   components/
     Board.tsx              the sortable column of cards (dnd-kit), keyboard Moves and the live region
@@ -97,7 +98,7 @@ src/
     MotivatorCard.tsx      a card: icon, title, flip to the description, its sideways place and Fulfilment mark
     FulfilmentMark.tsx     the Met or Unmet symbol with its accessible text, on the Card and in the Summary
     Summary.tsx            the most and least motivating Motivators, derived from the Order, with their Fulfilment
-    PersonPanel.tsx        name and the copy-link button (the locale selector comes with several Locales)
+    PersonPanel.tsx        name, the Locale selector (only with several Locales) and the copy-link button
     LinkNotice.tsx         dismissible notice about data a link could not use
   styles.css               base styles and the CSS custom properties used for theming (see DESIGN.md)
   fonts/                   Shippori Mincho and Zen Kaku Gothic New, woff2 with their OFL licences: no third-party font requests
@@ -109,14 +110,19 @@ src/
 1. At build time, the Vite plugin resolves each configuration file from the config folder or `config.example/` and
    exposes it as a virtual module; `config.ts` validates it into a typed `Config` (motivators in configuration order,
    locales, settings). An invalid configuration renders the list of problems in dev and fails `check` and `build`.
-   The UI strings are part of the `Config`: the shipped ones (`strings.ts`) with the adopter's overrides; a Locale
-   that is not shipped must translate them all.
-2. `main.tsx` reads the fragment with `urlState.ts`, which returns a normalised `Person`, whether the Board was dealt,
-   and the notice to show.
+   The UI strings are part of the `Config`, per declared Locale: the shipped ones (`strings.ts`, `en` and `es`) with
+   the adopter's overrides; a Locale that is not shipped must translate them all. Each Motivator holds its Title and
+   Description per declared Locale (`texts`).
+2. `main.tsx` reads the fragment with `urlState.ts`, which returns a normalised `Person` (its Locale among them),
+   whether the Board was dealt, and the notice to show, and starts i18n in the Person's Locale.
 3. `App.tsx` holds the `Person`. A Move calls `moveCard` in `model.ts`, which returns a new order, and a Fulfilment
    change calls `setFulfilment`; either one on a dealt Board makes `order` written too; `App` writes the
    fragment with `history.replaceState`, 250 ms after the last change (and on `pagehide`), never on load, and listens
-   to `hashchange` for hand edits.
+   to `hashchange` for hand edits. A hand edit without `order` on a Board still as dealt keeps the Deal on screen, so
+   changing only `lang` never deals again.
+   The Locale is part of the `Person`: choosing one in the selector or in `lang` only changes `person.locale`. `App`
+   shows `inLocale(motivators, person.locale)` and, in a layout effect, switches i18n's language and the page's
+   `lang` attribute before the browser paints. Every Locale is in the bundle, so nothing is fetched.
 4. `effects/` reacts to Moves and Fulfilment changes to animate; the domain never waits for or depends on an effect.
 
 ## The share link
@@ -138,16 +144,17 @@ The format is fixed by [ADR 0001](adr/0001-strict-order-share-url-in-the-fragmen
 - `order` lists motivator keys from least to most important. Normalisation: drop unknown keys and duplicates (first
   occurrence wins), append missing configured motivators at the end in configuration order.
 - Without `order`, the board is dealt in a random order and `order` is written on the first Move or Fulfilment change.
-- `lang` outside the declared locales falls back to the default locale; without `lang`, the default locale is used.
+- `lang` is the Person's Locale. One outside the declared locales falls back to the default locale and is named in
+  the Link notice; without `lang`, the default locale is used.
 - `name`, `lang`, `met`, `unmet` and `order` are reserved (`RESERVED_PARAMETERS` in `model.ts`) and cannot be motivator keys; motivator keys must match `[a-z0-9-]+`, so
   the comma never needs escaping.
 - The share link format is part of the public contract.
 
 ## Motivator files and locales
 
-One file per motivator; the file name is the motivator key. The first release declares a single Locale in
-`settings.yml` (`locale: en`), so a motivator file is flat: the frontmatter holds the icon (an image file of the config
-folder), the colour and the Title, and the body is the Description in Markdown.
+One file per motivator; the file name is the motivator key. A motivator file is flat and holds the Default locale
+(`locale` in `settings.yml`): the frontmatter holds the icon (an image file of the config folder), the colour and the
+Title, and the body is the Description in Markdown.
 
 ```md
 ---
@@ -159,12 +166,20 @@ title: Discovery
 Exploring ideas I do not know yet and finding out how things work.
 ```
 
-Several Locales per motivator file, as [ADR 0003](adr/0003-configured-locales-with-lang-in-the-share-url.md) decides,
-will change this format, which is part of the public contract: a major version.
+`settings.yml` may declare more Locales with `locales: [en, es]`, the Default locale among them; without it, only
+`locale` is declared, as in 1.0 and 1.1. Each other declared Locale has one Motivator translation file per motivator,
+`<key>.<locale>.md` next to `<key>.md`, whose frontmatter holds only the Title. A Motivator key never contains a dot,
+so `config-sources.ts` splits the name at its first dot (`money.pt-BR.md`) and keeps these files apart from the
+Motivator files. The Vite plugin reads them with `?translation`, and `config.ts` joins them into each Motivator's
+`texts`. This is [ADR 0003](adr/0003-configured-locales-with-lang-in-the-share-url.md) as amended for 1.2.0: the
+format only grew, so it is a minor version.
 
 `check` fails, listing every problem, when a motivator file lacks its icon, colour, Title or Description, when its
-key is outside `[a-z0-9-]+` or is a reserved parameter, when an image is missing, when a UI string is missing for a
-Locale that is not shipped, or when `i18n/` has a file for a Locale that `settings.yml` does not declare.
+key is outside `[a-z0-9-]+` or is a reserved parameter, or when an image is missing. For Locales, it also fails when
+`locales` is not a list of distinct language codes or lacks the Default locale, when a Motivator translation file is
+missing for a declared Locale, lacks its Title or Description, sets anything else, is for an undeclared Locale or for
+the Default locale, or has no Motivator file, when a UI string is missing for a declared Locale that is not shipped,
+or when `i18n/` has a file for a Locale that `settings.yml` does not declare.
 
 ## Snapshots and Reports
 

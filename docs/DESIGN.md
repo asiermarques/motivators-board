@@ -66,6 +66,15 @@ they are seen, with its vertical sorting strategy.
 - **Lifted.** Hover and keyboard focus lift the Card 2px. The focus ring is a 2px `--color-focus-board` outline around
   the whole Card. Dragging scales it to 102% with a deeper shadow.
 
+## The person panel
+
+In the header, on the right: the Person's name on a hairline, the Locale selector when the Configuration declares
+several Locales, and the vermilion copy-link button. The selector is a native `select`, so it works with the keyboard,
+touch and screen readers as the platform does. It is drawn like the name field: no box, a `--color-line` hairline
+that darkens on hover and turns into a 2px `--color-accent` line on keyboard focus, and a small chevron in
+`--color-muted`. It names each Locale in its own language ("English", "Español"), each option with its own `lang`,
+and is labelled by the UI string `person.locale` for screen readers.
+
 ## The Summary
 
 Beside the Board, flowing with the page like it, the Summary says what the Order means in words:
@@ -132,7 +141,7 @@ paper in both.
 | `--color-background`                          | `#f3efe6` | `#161513` | the page                                  |
 | `--color-text` / `--color-muted`              | `#24221f` / `#757068` | `#ebe6dc` / `#a39d92` | text on the page   |
 | `--color-surface`                             | `#fbf9f4` | `#201e1b` | notices                                   |
-| `--color-line`                                | `#d8d0c1` | `#38342e` | hairlines: the name field, notices        |
+| `--color-line`                                | `#d8d0c1` | `#38342e` | hairlines: the name field, the Locale selector, notices |
 | `--color-board` / `--color-board-edge`        | `#ebe5d8` / `#dcd3c3` | `#1d1b19` / `#2e2b27` | the sand and its edge |
 | `--color-board-text`                          | `#6a645b` | `#a39d92` | the scale                                 |
 | `--color-card` / `--color-card-edge`          | `#fdfbf7` / `#e6dfd2` | `#eeeae1` / `#d9d2c4` | the Card face and its edge |

@@ -20,6 +20,7 @@ beforeEach(() => {
   mkdirSync(join(packageRoot, "config.example", "motivators"), { recursive: true });
   writeFileSync(join(packageRoot, "config.example", "settings.yml"), "locale: en\n");
   writeFileSync(join(packageRoot, "config.example", "motivators", "craft.md"), "craft");
+  writeFileSync(join(packageRoot, "config.example", "motivators", "craft.es.md"), "oficio");
   mkdirSync(join(packageRoot, "config"));
   writeFileSync(join(packageRoot, "config", "README.md"), "# Your configuration\n");
   writeFileSync(join(packageRoot, "package.json"), JSON.stringify({ name: "motivators-board", version: "1.0.0" }));
@@ -35,6 +36,7 @@ describe("initAdopterRepository", () => {
     init();
     expect(read("config/settings.yml")).toBe("locale: en\n");
     expect(read("config/motivators/craft.md")).toBe("craft");
+    expect(read("config/motivators/craft.es.md")).toBe("oficio");
   });
 
   it("adds the README that explains the config folder", () => {

@@ -4,4 +4,4 @@ colour: "#44556b"
 title: Status
 ---
 
-Recognition, prestige and professional standing.
+Recognition, prestige and having your voice carry weight.

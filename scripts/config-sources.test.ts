@@ -78,7 +78,7 @@ describe("resolveConfigSources", () => {
   it("has no Motivator files when the config folder has an empty motivators/ folder", () => {
     mkdirSync(join(own(), "motivators"), { recursive: true });
     const sources = resolveConfigSources(root, undefined);
-    expect(sources.motivators).toEqual({ label: "config/motivators/", path: join(own(), "motivators"), files: [] });
+    expect(sources.motivators).toEqual({ label: "config/motivators/", path: join(own(), "motivators"), files: [], translations: [] });
   });
 
   it("only takes the .md files of the motivators/ folder as Motivator files, leaving out its README and hidden files", () => {
@@ -87,6 +87,19 @@ describe("resolveConfigSources", () => {
     write("config/motivators/.draft.md");
     write("config/motivators/notes.txt");
     expect(resolveConfigSources(root, undefined).motivators.files.map((file) => file.key)).toEqual(["craft"]);
+  });
+
+  it("takes <key>.<locale>.md files as Motivator translation files, not as Motivators of their own", () => {
+    write("config/motivators/craft.md");
+    write("config/motivators/craft.es.md");
+    write("config/motivators/money.pt-BR.md");
+    const sources = resolveConfigSources(root, undefined);
+    expect(sources.motivators.files.map((file) => file.key)).toEqual(["craft"]);
+    expect(sources.motivators.translations).toEqual([
+      { key: "craft", locale: "es", path: join(own(), "motivators", "craft.es.md"), label: "config/motivators/craft.es.md" },
+      { key: "money", locale: "pt-BR", path: join(own(), "motivators", "money.pt-BR.md"), label: "config/motivators/money.pt-BR.md" },
+    ]);
+    expect(sources.unrecognised).toEqual([]);
   });
 
   it("reads the UI strings of each Locale from i18n/, the config folder's file winning over the sample one", () => {
@@ -152,6 +165,12 @@ describe("describeSources", () => {
     expect(info).toEqual(["motivators/ ← config.example/ (3 files)", "settings.yml ← config/", "theme.css ← config.example/"]);
     expect(warnings).toEqual([expect.stringContaining("config/notes.txt is not a configuration file and is ignored")]);
   });
+
+  it("counts the Motivator translation files apart from the Motivator files", () => {
+    write("config.example/motivators/craft.es.md");
+    write("config.example/motivators/discovery.es.md");
+    expect(describeSources(resolveConfigSources(root, undefined)).info[0]).toBe("motivators/ ← config.example/ (3 files, 2 translations)");
+  });
 });
 
 describe("configModuleSource", () => {
@@ -162,5 +181,12 @@ describe("configModuleSource", () => {
     expect(source).toContain(join(example(), "settings.yml"));
     expect(source).toContain(join(own(), "i18n", "en.yml"));
     expect(source).toContain(`${join(example(), "craft.svg")}?url`);
+  });
+
+  it("imports every Motivator translation file, and names every one of them in the origins", () => {
+    write("config.example/motivators/craft.es.md");
+    const source = configModuleSource(resolveConfigSources(root, undefined));
+    expect(source).toContain(`${join(example(), "motivators", "craft.es.md")}?translation`);
+    expect(source).toContain('"craft.es":"config.example/motivators/craft.es.md"');
   });
 });

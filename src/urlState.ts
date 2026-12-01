@@ -35,8 +35,10 @@ export function readShareLink(hash: string, config: Config, random: () => number
   const configured = config.motivators.map((motivator) => motivator.key);
   const defaultLocale = config.settings.locale;
 
-  const lang = params.get("lang");
-  const locale = lang === null || lang === "" || lang === defaultLocale ? undefined : lang;
+  const lang = params.get("lang") ?? "";
+  const declared = config.settings.locales.includes(lang);
+  // A missing lang says nothing; an undeclared one is named in the notice.
+  const locale = lang === "" || declared ? undefined : lang;
 
   const rawOrder = params.get("order");
   const normalised = normaliseOrder(rawOrder ? rawOrder.split(",") : [], configured);
@@ -60,7 +62,7 @@ export function readShareLink(hash: string, config: Config, random: () => number
   return {
     person: {
       name: params.get("name") ?? "",
-      locale: defaultLocale,
+      locale: declared ? lang : defaultLocale,
       order: dealt ? deal(configured, random) : normalised.order,
       fulfilment: fulfilment.fulfilment,
     },

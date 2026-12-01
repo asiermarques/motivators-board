@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "./model";
 import { readShareLink, saveUrl, toFragment, toUrl } from "./urlState";
 
-const motivator = (key: string) => ({ key, title: key, description: key, icon: `/${key}.svg`, colour: "#2f7d6d" });
+const motivator = (key: string) => ({ key, texts: { en: { title: key, description: key } }, icon: `/${key}.svg`, colour: "#2f7d6d" });
 
 const config: Config = {
-  settings: { title: "Motivators", locale: "en" },
+  settings: { title: "Motivators", locale: "en", locales: ["en"] },
   motivators: ["craft", "discovery", "belonging", "impact"].map(motivator),
   strings: {},
 };
@@ -75,6 +75,28 @@ describe("readShareLink", () => {
     const { person, notice } = readShareLink("#met=craft,ghost,craft&unmet=craft,impact&order=craft,discovery,belonging,impact", config);
     expect(person.fulfilment).toEqual({ impact: "unmet" });
     expect(notice).toEqual({ ignored: [], added: [], parameters: [], fulfilment: { ignored: ["ghost", "craft"], both: ["craft"] } });
+  });
+});
+
+describe("readShareLink with several Locales", () => {
+  const two: Config = { ...config, settings: { ...config.settings, locales: ["en", "es"] } };
+
+  it("reads a declared lang as the Person's Locale, with nothing to say about it", () => {
+    const { person, notice } = readShareLink("#name=Ana&lang=es&order=impact,craft,belonging,discovery", two);
+    expect(person.locale).toBe("es");
+    expect(notice).toBeNull();
+  });
+
+  it("uses the Default locale without lang, and for an undeclared one, which the notice names", () => {
+    expect(readShareLink("#order=impact,craft,belonging,discovery", two).person.locale).toBe("en");
+    const { person, notice } = readShareLink("#lang=fr&order=impact,craft,belonging,discovery", two);
+    expect(person.locale).toBe("en");
+    expect(notice?.locale).toBe("fr");
+  });
+
+  it("keeps the Person's Locale in the link it writes", () => {
+    const { person } = readShareLink("#lang=es&order=impact,craft,belonging,discovery", two);
+    expect(toFragment(person, true)).toBe("#lang=es&order=impact,craft,belonging,discovery");
   });
 });
 

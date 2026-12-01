@@ -16,7 +16,7 @@ import {
   themeModuleSource,
   type ConfigSources,
 } from "./scripts/config-sources.ts";
-import { readMotivatorFile } from "./scripts/motivator-markdown.ts";
+import { readMotivatorFile, readMotivatorTranslation } from "./scripts/motivator-markdown.ts";
 
 // Where motivators-board is installed: its config.example/ is the Sample configuration.
 const packageRoot = dirname(fileURLToPath(import.meta.url));
@@ -60,14 +60,17 @@ function configuration(): Plugin {
       for (const line of info) resolved.logger.info(`config: ${line}`);
       for (const warning of warnings) resolved.logger.warn(`config: ${warning}`);
     },
-    // Turns `import reading from "craft.md?motivator"` into { motivator, problems }: see scripts/motivator-markdown.ts.
+    // Turns `import reading from "craft.md?motivator"` into { motivator, problems }, and
+    // `import reading from "craft.es.md?translation"` into { translation, problems }: see scripts/motivator-markdown.ts.
     transform: {
-      filter: { id: /\.md\?motivator$/ },
+      filter: { id: /\.md\?(?:motivator|translation)$/ },
       handler(source, id) {
-        const path = id.replace(/\?motivator$/, "");
-        const label = sources().motivators.files.find((file) => file.path === path)?.label ?? path;
+        const [path, kind] = id.split("?");
+        const { files, translations } = sources().motivators;
+        const label = [...files, ...translations].find((file) => file.path === path)?.label ?? path;
         // A YAML syntax error in the frontmatter throws, failing the dev server and the build.
-        return { code: `export default ${JSON.stringify(readMotivatorFile(source, label))};`, map: null, moduleType: "js" };
+        const reading = kind === "translation" ? readMotivatorTranslation(source, label) : readMotivatorFile(source, label);
+        return { code: `export default ${JSON.stringify(reading)};`, map: null, moduleType: "js" };
       },
     },
     configureServer(server) {

@@ -934,6 +934,42 @@ a {
   opacity: 1;
 }
 
+/* The Locale selector: a hairline like the name, its chevron drawn in ink with two gradients. */
+.person-locale {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: 0.375rem 1.5rem 0.375rem 0.125rem;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-muted) 50%) right 0.625rem center / 0.3125rem 0.3125rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--color-muted) 50%) right 0.3125rem center / 0.3125rem 0.3125rem no-repeat;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 200ms ease-out;
+}
+
+.person-locale:hover {
+  border-bottom-color: var(--color-muted);
+}
+
+.person-locale:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--color-accent);
+  padding-bottom: calc(0.375rem - 1px);
+}
+
+.person-locale option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
 .share-button,
 .link-notice-dismiss {
   display: inline-flex;
@@ -1076,6 +1112,7 @@ a {
 
   .card,
   .person-name,
+  .person-locale,
   .share-button,
   .link-notice-dismiss {
     transition: none;

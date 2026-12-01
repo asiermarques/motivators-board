@@ -2,11 +2,11 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useId, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Markdown from "react-markdown";
-import type { Fulfilment, Motivator } from "../model";
+import type { Fulfilment, LocalisedMotivator } from "../model";
 import FulfilmentMark from "./FulfilmentMark";
 
 interface Props {
-  motivator: Motivator;
+  motivator: LocalisedMotivator;
   /** The Position of the Card on the Board, 0-based from the least important. */
   position: number;
   /** Where the Card sits sideways: to the right when Met, to the left when Unmet, in the centre without one. */

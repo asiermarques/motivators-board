@@ -7,14 +7,33 @@ import type { Config, Fulfilments } from "./model";
 import { SHIPPED_STRINGS } from "./strings";
 import { readShareLink, type SharedState } from "./urlState";
 
+/** A Motivator configured in English only. */
+const motivator = (key: string, title: string, description: string, colour: string) => ({
+  key,
+  texts: { en: { title, description } },
+  icon: `/${key}.svg`,
+  colour,
+});
+
 const config: Config = {
-  settings: { title: "Our Motivators", locale: "en", footer: "Made by [us](https://example.com)" },
+  settings: { title: "Our Motivators", locale: "en", locales: ["en"], footer: "Made by [us](https://example.com)" },
   motivators: [
-    { key: "craft", title: "Craft", description: "Doing the work **well**.", icon: "/craft.svg", colour: "#2f7d6d" },
-    { key: "discovery", title: "Discovery", description: "Learning.", icon: "/discovery.svg", colour: "#c0361c" },
-    { key: "belonging", title: "Belonging", description: "A team.", icon: "/belonging.svg", colour: "#24497d" },
+    motivator("craft", "Craft", "Doing the work **well**.", "#2f7d6d"),
+    motivator("discovery", "Discovery", "Learning.", "#c0361c"),
+    motivator("belonging", "Belonging", "A team.", "#24497d"),
   ],
-  strings: SHIPPED_STRINGS.en,
+  strings: { en: SHIPPED_STRINGS.en },
+};
+
+/** The same Motivators in English (the Default locale) and in Spanish. */
+const bilingual: Config = {
+  ...config,
+  settings: { ...config.settings, locales: ["en", "es"] },
+  motivators: config.motivators.map((motivator) => ({
+    ...motivator,
+    texts: { ...motivator.texts, es: { title: `${motivator.texts.en.title} (es)`, description: `Descripción de ${motivator.key}.` } },
+  })),
+  strings: { en: SHIPPED_STRINGS.en, es: SHIPPED_STRINGS.es },
 };
 
 const linked = (order: string[], name = "", fulfilment: Fulfilments = {}): SharedState => ({
@@ -25,14 +44,14 @@ const linked = (order: string[], name = "", fulfilment: Fulfilments = {}): Share
 
 function renderApp(initial: SharedState, appConfig: Config = config) {
   return render(
-    <I18nextProvider i18n={createI18n(appConfig)}>
+    <I18nextProvider i18n={createI18n(appConfig, initial.person.locale)}>
       <App config={appConfig} initial={initial} />
     </I18nextProvider>,
   );
 }
 
 const board = () => screen.getByRole("list", { name: "Your Board, from least to most important" });
-const titles = () => within(board()).getAllByRole("listitem").map((card) => card.querySelector(".card-title")!.textContent);
+const titles = (list = board) => within(list()).getAllByRole("listitem").map((card) => card.querySelector(".card-title")!.textContent);
 const card = (title: string) => screen.getByRole("button", { name: title });
 const hash = () => decodeURIComponent(window.location.hash);
 /** What a screen reader says after the name of a Card: the elements that describe its button. */
@@ -42,9 +61,17 @@ const description = (button: HTMLElement) =>
     .map((id) => document.getElementById(id)!.textContent)
     .join(" ");
 const placeOf = (title: string) => card(title).closest("li")!.dataset.fulfilment;
+const spanishBoard = () => screen.getByRole("list", { name: "Tu tablero, de menos a más importante" });
+/** A hand edit of the address bar. */
+const editAddressBar = (fragment: string) =>
+  act(() => {
+    window.history.replaceState(null, "", `/${fragment}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
 
 afterEach(async () => {
   cleanup();
+  document.documentElement.lang = "";
   window.history.replaceState(null, "", "/");
   // happy-dom fires hashchange for replaceState, a moment later: let it pass before the next test renders.
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -423,6 +450,128 @@ describe("Fulfilment", () => {
   });
 });
 
+describe("A Share link in another Locale", () => {
+  it("shows the Titles, Descriptions, Summary and UI strings in the link's lang, with its Order, Fulfilment and name", () => {
+    renderApp(readShareLink("#name=Ana&lang=es&met=craft&order=discovery,belonging,craft", bilingual), bilingual);
+    expect(titles(spanishBoard)).toEqual(["Discovery (es)", "Belonging (es)", "Craft (es)"]);
+    expect((screen.getByRole("textbox", { name: "Tu nombre" }) as HTMLInputElement).value).toBe("Ana");
+    expect(placeOf("Craft (es)")).toBe("met");
+    const summary = screen.getByRole("complementary", { name: "Resumen" });
+    expect(within(summary).getByRole("heading", { name: "Lo que más te motiva" })).toBeTruthy();
+    expect(within(summary).getByText("Descripción de craft.")).toBeTruthy();
+    fireEvent.click(card("Discovery (es)"));
+    expect(card("Discovery (es)").closest("li")!.textContent).toContain("Descripción de discovery.");
+    expect(document.documentElement.lang).toBe("es");
+  });
+
+  it("announces Moves in the link's lang, and keeps it in the link it writes", async () => {
+    renderApp(readShareLink("#lang=es&order=craft,discovery,belonging", bilingual), bilingual);
+    fireEvent.keyDown(card("Craft (es)"), { key: "ArrowUp" });
+    expect(screen.getByRole("status", { name: "Movimientos" }).textContent).toBe("Craft (es) se ha movido a la posición 2 de 3.");
+    await waitFor(() => expect(hash()).toBe("#lang=es&order=discovery,craft,belonging"));
+  });
+
+  it("shows the Default locale, with the notice in it, for a lang that is not declared", () => {
+    renderApp(readShareLink("#lang=fr&order=craft,discovery,belonging", bilingual), bilingual);
+    expect(titles()).toEqual(["Craft", "Discovery", "Belonging"]);
+    expect(screen.getByRole("region", { name: "About this link" }).textContent).toContain('The language "fr" is not available');
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("shows the Link notice in the link's lang", () => {
+    renderApp(readShareLink("#lang=es&order=craft,ghost,discovery,belonging", bilingual), bilingual);
+    expect(screen.getByRole("region", { name: "Sobre este enlace" }).textContent).toContain("Se ha ignorado del enlace: ghost.");
+  });
+});
+
+describe("Editing lang in the address bar", () => {
+  it("switches every text in place, and keeps the Order, the Fulfilment, the name and a flipped Card", () => {
+    renderApp(readShareLink("#name=Ana&lang=en&met=craft&order=discovery,belonging,craft", bilingual), bilingual);
+    const before = board();
+    fireEvent.click(card("Belonging"));
+    editAddressBar("#name=Ana&lang=es&met=craft&order=discovery,belonging,craft");
+    expect(spanishBoard()).toBe(before);
+    expect(titles(spanishBoard)).toEqual(["Discovery (es)", "Belonging (es)", "Craft (es)"]);
+    expect(placeOf("Craft (es)")).toBe("met");
+    expect((screen.getByRole("textbox", { name: "Tu nombre" }) as HTMLInputElement).value).toBe("Ana");
+    expect(card("Belonging (es)").getAttribute("aria-expanded")).toBe("true");
+    expect(card("Belonging (es)").closest("li")!.textContent).toContain("Descripción de belonging.");
+    expect(screen.getByRole("complementary", { name: "Resumen" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("es");
+  });
+
+  it("keeps the Cards of a Board just dealt in their places, and still does not write order", async () => {
+    renderApp({ ...linked(["belonging", "craft", "discovery"]), dealt: true }, bilingual);
+    editAddressBar("#lang=es");
+    expect(titles(spanishBoard)).toEqual(["Belonging (es)", "Craft (es)", "Discovery (es)"]);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(window.location.hash).not.toContain("order");
+    fireEvent.keyDown(card("Craft (es)"), { key: "Home" });
+    await waitFor(() => expect(hash()).toBe("#lang=es&order=craft,belonging,discovery"));
+  });
+
+  it("switches to the Default locale for an undeclared lang, and says so", () => {
+    renderApp(readShareLink("#lang=es&order=craft,discovery,belonging", bilingual), bilingual);
+    editAddressBar("#lang=fr&order=craft,discovery,belonging");
+    expect(titles()).toEqual(["Craft", "Discovery", "Belonging"]);
+    expect(screen.getByRole("region", { name: "About this link" }).textContent).toContain('The language "fr" is not available');
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("announces later Moves and Fulfilment changes in the new Locale", () => {
+    renderApp(readShareLink("#lang=en&order=craft,discovery,belonging", bilingual), bilingual);
+    editAddressBar("#lang=es&order=craft,discovery,belonging");
+    fireEvent.keyDown(card("Craft (es)"), { key: "ArrowRight" });
+    expect(screen.getByRole("status", { name: "Movimientos" }).textContent).toBe("Craft (es) se cumple.");
+  });
+});
+
+describe("The Locale selector", () => {
+  const selector = (name = "Language") => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+  const options = () => within(selector()).getAllByRole("option").map((option) => option.textContent);
+
+  it("offers every declared Locale, each named in its own language, with the Person's selected", () => {
+    renderApp(linked(["craft", "discovery", "belonging"]), bilingual);
+    expect(options()).toEqual(["English", "Español"]);
+    expect(selector().value).toBe("en");
+    expect(within(selector()).getByRole("option", { name: "Español" }).getAttribute("lang")).toBe("es");
+  });
+
+  it("switches every text in place, keeps the focus on it and writes lang without a history entry", async () => {
+    renderApp(readShareLink("#name=Ana&lang=en&unmet=discovery&order=craft,discovery,belonging", bilingual), bilingual);
+    const length = window.history.length;
+    selector().focus();
+    fireEvent.change(selector(), { target: { value: "es" } });
+    expect(titles(spanishBoard)).toEqual(["Craft (es)", "Discovery (es)", "Belonging (es)"]);
+    expect(placeOf("Discovery (es)")).toBe("unmet");
+    expect(document.activeElement).toBe(selector("Idioma"));
+    expect(selector("Idioma").value).toBe("es");
+    expect(document.documentElement.lang).toBe("es");
+    await waitFor(() => expect(hash()).toBe("#name=Ana&lang=es&unmet=discovery&order=craft,discovery,belonging"));
+    expect(window.history.length).toBe(length);
+  });
+
+  it("copies the link in the chosen Locale", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderApp(linked(["craft", "discovery", "belonging"]), bilingual);
+    fireEvent.change(selector(), { target: { value: "es" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copiar enlace" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/#lang=es&order=craft,discovery,belonging`));
+  });
+
+  it("does not write order on a Board just dealt", async () => {
+    renderApp({ ...linked(["belonging", "craft", "discovery"]), dealt: true }, bilingual);
+    fireEvent.change(selector(), { target: { value: "es" } });
+    await waitFor(() => expect(hash()).toBe("#lang=es"));
+  });
+
+  it("is not shown when the Configuration declares a single Locale", () => {
+    renderApp(linked(["craft", "discovery", "belonging"]));
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+});
+
 describe("ConfigProblems", () => {
   it("lists every problem of an invalid Configuration instead of the Board", () => {
     render(<ConfigProblems problems={["config/motivators/order.md: reserved", "config/settings.yml needs a locale"]} />);
@@ -454,8 +603,8 @@ describe("Summary", () => {
       ...config,
       motivators: [
         ...config.motivators,
-        { key: "impact", title: "Impact", description: "Changing things.", icon: "/impact.svg", colour: "#7d5a24" },
-        { key: "freedom", title: "Freedom", description: "My own way.", icon: "/freedom.svg", colour: "#5a247d" },
+        motivator("impact", "Impact", "Changing things.", "#7d5a24"),
+        motivator("freedom", "Freedom", "My own way.", "#5a247d"),
       ],
     };
     renderApp(linked(["craft", "discovery", "belonging", "impact", "freedom"]), five);
@@ -487,8 +636,8 @@ describe("Summary", () => {
       ...config,
       motivators: [
         ...config.motivators,
-        { key: "impact", title: "Impact", description: "Changing things.", icon: "/impact.svg", colour: "#7d5a24" },
-        { key: "freedom", title: "Freedom", description: "My own way.", icon: "/freedom.svg", colour: "#5a247d" },
+        motivator("impact", "Impact", "Changing things.", "#7d5a24"),
+        motivator("freedom", "Freedom", "My own way.", "#5a247d"),
       ],
     };
     const item = (title: string) => within(summary()).getByRole("heading", { name: title }).closest("li")!;

@@ -42,9 +42,10 @@
 
 | Term               | Definition                                                                                        | Aliases to avoid          |
 | ------------------ | ------------------------------------------------------------------------------------------------- | ------------------------- |
-| **Locale**         | A language declared in the **Configuration** and carried as `lang`; one per **Configuration** for now, later chosen by the **Person** | Language, lang (outside the URL) |
+| **Locale**         | A language declared in the **Configuration** and carried as `lang`, chosen by the **Person**      | Language, lang (outside the URL) |
 | **Default locale** | The **Locale** used when a **Share link** has no `lang` or an undeclared one                      | Fallback language         |
 | **UI string**      | A piece of interface text, translated per **Locale** and overridable by the **Adopter**           | Label, message, copy      |
+| **Locale selector** | The control beside the **Person**'s name that lists every declared **Locale**, each in its own language; shown only when there are several | Language switcher, language picker |
 
 ## History and Reports
 
@@ -67,7 +68,8 @@
 | Term                       | Definition                                                                                                  | Aliases to avoid                   |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | **Configuration**          | The **Adopter**'s settings, **Motivator files**, **UI string** overrides and theme                          | Config (in prose), setup, settings |
-| **Motivator file**         | The Markdown file named after a **Motivator key**, holding its icon, colour, **Title** and **Description** (in the single declared **Locale**) | Motivator definition, card file    |
+| **Motivator file**         | The Markdown file named after a **Motivator key**, holding its icon, colour, **Title** and **Description** in the **Default locale** | Motivator definition, card file    |
+| **Motivator translation file** | `<key>.<locale>.md`, next to the **Motivator file**: the **Title** and **Description** of that **Motivator** in one other declared **Locale**, and nothing else | Translation, locale file, i18n file (reserved for **UI string** overrides) |
 | **Configuration order**    | The order in which **Motivators** are declared in the **Configuration**; never the **Person**'s **Order**   | Default order                      |
 | **Sample configuration**   | Upstream's `config.example/`, used for any file the **Adopter** does not override                           | Defaults, template, example config |
 | **Adopter repository**     | A repository that holds only an **Adopter**'s `config/`, `snapshots/` and a dependency on motivators-board  | Fork, instance                     |
@@ -76,7 +78,8 @@
 ## Relationships
 
 - A **Configuration** declares one or more **Motivators** (one **Motivator file** each) and one or more **Locales**, exactly one of them the **Default locale**.
-- A **Motivator** has exactly one **Motivator key**, and one **Title** and one **Description** per declared **Locale** (one Locale is declared for now).
+- A **Motivator** has exactly one **Motivator key**, and one **Title** and one **Description** per declared **Locale**: the **Default locale**'s in its **Motivator file**, each other one in a **Motivator translation file**.
+- Changing the **Person**'s **Locale** changes how a **Board** is shown, never its **Order** or **Fulfilment**.
 - A **Board** belongs to exactly one **Person** and shows exactly one **Card** per configured **Motivator**.
 - An **Order** gives every configured **Motivator** exactly one **Position**; no two **Motivators** share a **Position**.
 - A **Motivator** on a **Board** has at most one **Fulfilment**, whatever its **Position**; changing one never changes the other.
