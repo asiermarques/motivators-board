@@ -24,6 +24,7 @@ one-to-ones, team retrospectives, onboarding or coaching sessions, in the room o
 - [Deploy](#deploy)
 - [Configuration](#configuration)
 - [The share link](#the-share-link)
+- [Reports](#reports)
 - [Public contract and versioning](#public-contract-and-versioning)
 - [Developing motivators-board](#developing-motivators-board)
 
@@ -175,6 +176,12 @@ To read the configuration from another folder, set `MOTIVATORS_BOARD_CONFIG_DIR`
 
 Old or hand-edited links always open. Unknown keys and duplicates are dropped, missing motivators are added at the
 end, and a notice says what changed.
+
+## Reports
+
+Keep each session as a `date,link` row in a CSV in `config/`. Two Claude Code skills then write private HTML Reports from
+those rows: what motivates a team as a whole, and how one person's motivators changed from one session to the next. See
+[docs/REPORTS.md](docs/REPORTS.md).
 
 ## Public contract and versioning
 

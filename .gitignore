@@ -10,3 +10,6 @@ npm-debug.log*
 # The Adopter's configuration: only its README is upstream's.
 config/*
 !config/README.md
+
+# Reports exported by the motivators-* Claude skills: personal data.
+export/
